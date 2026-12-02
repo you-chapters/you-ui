@@ -44,3 +44,7 @@ React 19 + TypeScript SPA using Vite, React Router v7, and Vitest.
 - `src/types/summary.ts`: `PeriodSummary`, `MoodPoint`, `TopicCount`, `PersonCount`.
 
 Tests use `@testing-library/react` with jsdom. Setup file: `src/setupTests.ts`.
+
+## Deployment
+
+Deploys happen automatically via CI/CD on push to `main` (`.github/workflows/ci.yml`). Before answering any question about deploying a change to AWS, read that workflow file first — do not recommend running commands locally unless CI/CD is ruled out.
