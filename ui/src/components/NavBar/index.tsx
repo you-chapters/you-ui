@@ -21,12 +21,6 @@ export default function NavBar() {
             <NavLink to="/entries" className={({ isActive }) => `navbar__link${isActive ? ' active' : ''}`}>
               All Entries
             </NavLink>
-            <NavLink to="/phases" className={({ isActive }) => `navbar__link${isActive ? ' active' : ''}`}>
-              Timeline
-            </NavLink>
-            <NavLink to="/ask" className={({ isActive }) => `navbar__link${isActive ? ' active' : ''}`}>
-              Ask
-            </NavLink>
           </>
         )}
         {user ? (

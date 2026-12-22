@@ -1,10 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useParams, useLocation } from 'react-router-dom';
-import { listEntries, getEntry, searchEntries } from '../api/entries';
+import { Link, useParams } from 'react-router-dom';
+import { listEntries, getEntry } from '../api/entries';
 import type { Entry } from '../types/entry';
 import EntryCard from '../components/EntryCard';
 import Skeleton from '../components/Skeleton';
-import WeekPicker, { type Week, toISODate, currentWeek } from '../components/WeekPicker';
 import './EntriesViewPage.css';
 
 function formatDate(raw?: string) {
@@ -64,47 +63,23 @@ function EntryDetail({ id }: { id: string }) {
 
 export default function EntriesViewPage() {
   const { id } = useParams<{ id?: string }>();
-  const location = useLocation();
-  const initialQuery = (location.state as { searchQuery?: string } | null)?.searchQuery ?? '';
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [inputValue, setInputValue] = useState(initialQuery);
-  const [selectedWeek, setSelectedWeek] = useState<Week>(currentWeek);
 
-  const load = useCallback((query: string, week: Week) => {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    const req = query.trim()
-      ? searchEntries(query.trim())
-      : listEntries(toISODate(week.from), toISODate(week.to));
-    req
+    listEntries()
       .then(setEntries)
       .catch(err => setError(err instanceof Error ? err.message : 'Failed to load entries.'))
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    if (!id) load(searchQuery, selectedWeek);
-  }, [id, searchQuery, selectedWeek, load]);
-
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    setSearchQuery(inputValue);
-  }
-
-  function handleClear() {
-    setInputValue('');
-    setSearchQuery('');
-  }
-
-  function handleWeekSelect(week: Week) {
-    setSelectedWeek(week);
-    setInputValue('');
-    setSearchQuery('');
-  }
+    if (!id) load();
+  }, [id, load]);
 
   if (id) return <EntryDetail id={id} />;
 
@@ -116,24 +91,6 @@ export default function EntriesViewPage() {
           <span className="entries-view__count">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
         )}
       </div>
-
-      <WeekPicker selected={selectedWeek} onChange={handleWeekSelect} />
-
-      <form className="entries-view__search" onSubmit={handleSearch}>
-        <input
-          type="search"
-          className="entries-view__search-input"
-          placeholder="Search entries…"
-          value={inputValue}
-          onChange={e => setInputValue(e.target.value)}
-        />
-        {inputValue && (
-          <button type="button" className="entries-view__search-clear" onClick={handleClear} aria-label="Clear search">
-            ×
-          </button>
-        )}
-        <button type="submit" className="entries-view__search-btn" disabled={true || !inputValue.trim()}>Search</button>
-      </form>
 
       {loading && (
         <div className="entries-view__list">
@@ -150,17 +107,13 @@ export default function EntriesViewPage() {
       {!loading && error && (
         <div className="entries-view__error">
           <p>{error}</p>
-          <button className="entries-view__retry" onClick={() => load(searchQuery, selectedWeek)}>Retry</button>
+          <button className="entries-view__retry" onClick={load}>Retry</button>
         </div>
       )}
 
       {!loading && !error && entries.length === 0 && (
         <div className="entries-view__empty">
-          {searchQuery ? (
-            <p>No results for "{searchQuery}".</p>
-          ) : (
-            <p>No entries this week.</p>
-          )}
+          <p>No entries yet.</p>
         </div>
       )}
 

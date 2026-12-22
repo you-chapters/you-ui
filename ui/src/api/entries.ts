@@ -25,10 +25,3 @@ export function getOnThisDay(): Promise<Entry[]> {
   return apiFetch<Entry[]>('/entries/on-this-day');
 }
 
-export function searchEntries(query: string): Promise<Entry[]> {
-  return apiFetch<{ entries: Entry[] }>('/entries/search', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query }),
-  }).then(r => r.entries);
-}

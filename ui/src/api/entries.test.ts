@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createEntry, getEntry, listEntries, searchEntries } from './entries';
+import { createEntry, getEntry, listEntries } from './entries';
 import { fetchAuthSession } from 'aws-amplify/auth';
 
 vi.mock('aws-amplify/auth', () => ({ fetchAuthSession: vi.fn() }));
@@ -66,18 +66,6 @@ describe('entries API', () => {
     expect(fetch).toHaveBeenCalledWith('/entries?from_date=2026-06-02&to_date=2026-06-08', {
       headers: { Authorization: 'Bearer mock-token' },
     });
-  });
-
-  it('searchEntries posts to /entries/search with query and unwraps entries', async () => {
-    const entry = { entry_id: '1', user_id: 'u1', entry: 'hello' };
-    mockOk({ entries: [entry] });
-    const result = await searchEntries('Alice');
-    expect(fetch).toHaveBeenCalledWith('/entries/search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer mock-token' },
-      body: JSON.stringify({ query: 'Alice' }),
-    });
-    expect(result).toEqual([entry]);
   });
 
   it('throws when no token is available', async () => {

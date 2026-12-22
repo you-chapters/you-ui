@@ -46,13 +46,10 @@ describe('EntriesViewPage - list mode', () => {
     expect(container.querySelectorAll('.entries-view__skeleton-card').length).toBeGreaterThan(0);
   });
 
-  it('calls listEntries on load with current week dates', async () => {
+  it('calls listEntries on load', async () => {
     vi.mocked(entriesApi.listEntries).mockResolvedValue(mockEntries);
     renderListView();
-    await waitFor(() => expect(entriesApi.listEntries).toHaveBeenCalledWith(
-      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
-    ));
+    await waitFor(() => expect(entriesApi.listEntries).toHaveBeenCalledWith());
   });
 
   it('renders entry cards after loading', async () => {
@@ -77,7 +74,7 @@ describe('EntriesViewPage - list mode', () => {
   it('shows empty state when there are no entries', async () => {
     vi.mocked(entriesApi.listEntries).mockResolvedValue([]);
     renderListView();
-    await waitFor(() => expect(screen.getByText('No entries this week.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('No entries yet.')).toBeTruthy());
   });
 
   it('shows error message and retry button on fetch failure', async () => {
@@ -95,37 +92,6 @@ describe('EntriesViewPage - list mode', () => {
     await waitFor(() => screen.getByRole('button', { name: 'Retry' }));
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.getByText('First entry')).toBeTruthy());
-  });
-
-  it('renders the search form', async () => {
-    vi.mocked(entriesApi.listEntries).mockResolvedValue([]);
-    renderListView();
-    await waitFor(() => screen.getByPlaceholderText('Search entries…'));
-  });
-
-  it('search button is disabled (project dormant)', async () => {
-    vi.mocked(entriesApi.listEntries).mockResolvedValue([]);
-    renderListView();
-    await waitFor(() => screen.getByPlaceholderText('Search entries…'));
-    fireEvent.change(screen.getByPlaceholderText('Search entries…'), { target: { value: 'Alice' } });
-    expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
-  });
-
-  it('pre-populates search from location.state and calls searchEntries', async () => {
-    vi.mocked(entriesApi.searchEntries).mockResolvedValue([mockEntries[0]]);
-    render(
-      <MemoryRouter initialEntries={[{ pathname: '/entries', state: { searchQuery: 'Alice' } }]}>
-        <Routes><Route path="/entries" element={<EntriesViewPage />} /></Routes>
-      </MemoryRouter>
-    );
-    await waitFor(() => expect(entriesApi.searchEntries).toHaveBeenCalledWith('Alice'));
-    expect(screen.getByDisplayValue('Alice')).toBeTruthy();
-  });
-
-  it('shows no-results message for the current week when there are no entries', async () => {
-    vi.mocked(entriesApi.listEntries).mockResolvedValue([]);
-    renderListView();
-    await waitFor(() => expect(screen.getByText('No entries this week.')).toBeTruthy());
   });
 });
 
