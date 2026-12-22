@@ -9,7 +9,7 @@ vi.mock('../api/entries');
 
 const mockEntries: Entry[] = [
   { entry_id: '1', user_id: 'test-uuid', entry: 'First entry', timestamp: '2024-01-01T12:00:00Z' },
-  { entry_id: '2', user_id: 'test-uuid', entry: 'Second entry' },
+  { entry_id: '2', user_id: 'test-uuid', entry: 'Second entry', timestamp: '2024-01-15T10:00:00Z' },
 ];
 
 function renderListView() {
@@ -46,10 +46,15 @@ describe('EntriesViewPage - list mode', () => {
     expect(container.querySelectorAll('.entries-view__skeleton-card').length).toBeGreaterThan(0);
   });
 
-  it('calls listEntries on load', async () => {
+  it('calls listEntries with date range on load', async () => {
     vi.mocked(entriesApi.listEntries).mockResolvedValue(mockEntries);
     renderListView();
-    await waitFor(() => expect(entriesApi.listEntries).toHaveBeenCalledWith());
+    await waitFor(() =>
+      expect(entriesApi.listEntries).toHaveBeenCalledWith(
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+      )
+    );
   });
 
   it('renders entry cards after loading', async () => {

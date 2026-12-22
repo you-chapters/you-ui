@@ -14,14 +14,13 @@ VITE_COGNITO_USER_POOL_CLIENT_ID=
 
 ## Architecture
 
-**Data flow**: Pages call `src/api/` modules → fetch against a backend at relative `BASE_URL` (`''`) → typed via `src/types/`.
+**Data flow**: Pages call `ui/src/api/` modules → fetch against a backend at relative `BASE_URL` (`''`) → typed via `ui/src/types/`.
 
-**Auth** (`src/lib/amplify.ts`, `src/context/AuthContext.tsx`): Amplify configured once at startup. `AuthProvider` exposes `useAuth()` — `{ user, loading, signOut, refresh }`. `user.displayName` is `preferred_username` with email/sub as fallbacks. `ProtectedRoute` redirects unauthenticated users to `/login`.
+**Auth** (`ui/src/lib/amplify.ts`, `ui/src/context/AuthContext.tsx`): Amplify configured once at startup. `AuthProvider` exposes `useAuth()` — `{ user, loading, signOut, refresh }`. `user.displayName` is `preferred_username` with email/sub as fallbacks. `ProtectedRoute` redirects unauthenticated users to `/login`.
 
 **API layer**:
-- `src/api/client.ts` — `apiFetch<T>` attaches `Authorization: Bearer <idToken>` via Amplify's `fetchAuthSession`.
-- `src/api/entries.ts` — `createEntry`, `getEntry`, `listEntries`, `searchEntries` (`POST /entries/search`).
-- `src/api/summary.ts` — `getSummary(period: 7 | 30)` → `GET /entries/summary?period=N`.
+- `ui/src/api/client.ts` — `apiFetch<T>` attaches `Authorization: Bearer <idToken>` via Amplify's `fetchAuthSession`.
+- `ui/src/api/entries.ts` — `createEntry`, `getEntry`, `listEntries`, `getOnThisDay`.
 
 ## Deployment
 
