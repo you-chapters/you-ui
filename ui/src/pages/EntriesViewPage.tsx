@@ -6,8 +6,8 @@ import EntryCard from '../components/EntryCard';
 import Skeleton from '../components/Skeleton';
 import './EntriesViewPage.css';
 
-function toDateStr(timestamp: string): string {
-  const d = new Date(timestamp);
+function toDateStr(value: string | Date): string {
+  const d = new Date(value);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -20,15 +20,29 @@ function formatDate(raw?: string) {
   }
 }
 
-function formatMonthHeading(d: Date): string {
-  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(d);
-}
-
 function formatDayHeading(dateStr: string): string {
   const [y, m, day] = dateStr.split('-').map(Number);
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(
     new Date(y, m - 1, day)
   );
+}
+
+function startOfWeek(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+}
+
+function addDays(d: Date, days: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+}
+
+function formatWeekHeading(weekStart: Date): string {
+  const weekEnd = addDays(weekStart, 6);
+  const format = (d: Date, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-GB', options).format(d);
+  const startOptions: Intl.DateTimeFormatOptions = { day: 'numeric' };
+  if (weekStart.getMonth() !== weekEnd.getMonth()) startOptions.month = 'long';
+  if (weekStart.getFullYear() !== weekEnd.getFullYear()) startOptions.year = 'numeric';
+  return `${format(weekStart, startOptions)} – ${format(weekEnd, { day: 'numeric', month: 'long', year: 'numeric' })}`;
 }
 
 function monthKey(d: Date): string {
@@ -50,11 +64,13 @@ interface CalendarProps {
   entries: Entry[];
   viewMonth: Date;
   onMonthChange: (d: Date) => void;
+  weekStart: Date;
+  onWeekSelect: (d: Date) => void;
   selectedDay: string | null;
   onDaySelect: (d: string | null) => void;
 }
 
-function Calendar({ entries, viewMonth, onMonthChange, selectedDay, onDaySelect }: CalendarProps) {
+function Calendar({ entries, viewMonth, onMonthChange, weekStart, onWeekSelect, selectedDay, onDaySelect }: CalendarProps) {
   const entryDates = useMemo(() => {
     const dates = new Set<string>();
     for (const e of entries) {
@@ -82,7 +98,7 @@ function Calendar({ entries, viewMonth, onMonthChange, selectedDay, onDaySelect 
         <button
           type="button"
           className="calendar__nav-btn"
-          onClick={() => { onDaySelect(null); onMonthChange(new Date(year, month - 1, 1)); }}
+          onClick={() => onMonthChange(new Date(year, month - 1, 1))}
           aria-label="Previous month"
         >‹</button>
         <span className="calendar__month-label">
@@ -91,7 +107,7 @@ function Calendar({ entries, viewMonth, onMonthChange, selectedDay, onDaySelect 
         <button
           type="button"
           className="calendar__nav-btn"
-          onClick={() => { onDaySelect(null); onMonthChange(new Date(year, month + 1, 1)); }}
+          onClick={() => onMonthChange(new Date(year, month + 1, 1))}
           aria-label="Next month"
         >›</button>
       </div>
@@ -100,22 +116,32 @@ function Calendar({ entries, viewMonth, onMonthChange, selectedDay, onDaySelect 
           <span key={d} className="calendar__dow">{d}</span>
         ))}
         {cells.map((day, i) => {
-          if (!day) return <span key={`b${i}`} className="calendar__blank" />;
-          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const date = new Date(year, month, i - offset + 1);
+          const inWeek = toDateStr(startOfWeek(date)) === toDateStr(weekStart);
+          const weekClass = inWeek ? ' calendar__day--in-week' : '';
+          const dateStr = toDateStr(date);
+          if (!day) return <span key={dateStr} className={`calendar__blank${weekClass}`} />;
           const hasEntry = entryDates.has(dateStr);
           const isSelected = selectedDay === dateStr;
-          if (!hasEntry) {
-            return <span key={dateStr} className="calendar__cell">{day}</span>;
-          }
+          const className = [
+            'calendar__cell',
+            hasEntry && 'calendar__cell--entry',
+            isSelected && 'calendar__cell--selected',
+          ].filter(Boolean).join(' ');
           return (
-            <button
-              key={dateStr}
-              type="button"
-              className={`calendar__cell calendar__cell--entry${isSelected ? ' calendar__cell--selected' : ''}`}
-              onClick={() => onDaySelect(isSelected ? null : dateStr)}
-            >
-              {day}
-            </button>
+            <span key={dateStr} className={`calendar__day${weekClass}`}>
+              <button
+                type="button"
+                className={className}
+                aria-pressed={inWeek}
+                onClick={() => {
+                  onWeekSelect(startOfWeek(date));
+                  onDaySelect(hasEntry && !isSelected ? dateStr : null);
+                }}
+              >
+                {day}
+              </button>
+            </span>
           );
         })}
       </div>
@@ -179,29 +205,36 @@ export default function EntriesViewPage() {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
+  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek(new Date()));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   const monthCache = useRef<Map<string, Entry[]>>(new Map());
   const requestId = useRef(0);
 
-  const loadMonth = useCallback((month: Date) => {
-    const key = monthKey(month);
-    if (monthCache.current.has(key)) {
-      setEntries(monthCache.current.get(key)!);
+  // A week can cross into a neighbouring month, which then has to be loaded too
+  const monthKeys = [...new Set([viewMonth, weekStart, addDays(weekStart, 6)].map(monthKey))].sort().join();
+
+  const loadMonths = useCallback((keys: string[]) => {
+    const rid = ++requestId.current;
+    const cache = monthCache.current;
+    const showCached = () => setEntries(keys.flatMap(key => cache.get(key) ?? []));
+    const missing = keys.filter(key => !cache.has(key));
+    setError(null);
+    if (missing.length === 0) {
+      showCached();
       setLoading(false);
-      setError(null);
       return;
     }
-    const rid = ++requestId.current;
-    setEntries([]);
     setLoading(true);
-    setError(null);
-    const { from, to } = monthDateRange(month);
-    listEntries(from, to)
-      .then(data => {
-        if (requestId.current !== rid) return;
-        monthCache.current.set(key, data);
-        setEntries(data);
+    Promise.all(
+      missing.map(key => {
+        const [y, m] = key.split('-').map(Number);
+        const { from, to } = monthDateRange(new Date(y, m - 1, 1));
+        return listEntries(from, to).then(data => { cache.set(key, data); });
+      })
+    )
+      .then(() => {
+        if (requestId.current === rid) showCached();
       })
       .catch(err => {
         if (requestId.current !== rid) return;
@@ -214,24 +247,34 @@ export default function EntriesViewPage() {
   }, []);
 
   const retry = useCallback(() => {
-    monthCache.current.delete(monthKey(viewMonth));
-    loadMonth(viewMonth);
-  }, [viewMonth, loadMonth]);
+    loadMonths(monthKeys.split(','));
+  }, [monthKeys, loadMonths]);
 
   useEffect(() => {
-    if (!id) loadMonth(viewMonth);
-  }, [id, viewMonth, loadMonth]);
+    if (!id) loadMonths(monthKeys.split(','));
+  }, [id, monthKeys, loadMonths]);
 
-  const filteredEntries = useMemo(() => {
-    if (!selectedDay) return entries;
-    return entries.filter(e => e.timestamp && toDateStr(e.timestamp) === selectedDay);
-  }, [entries, selectedDay]);
+  const changeMonth = useCallback((month: Date) => {
+    const today = new Date();
+    setViewMonth(month);
+    setWeekStart(startOfWeek(monthKey(month) === monthKey(today) ? today : month));
+    setSelectedDay(null);
+  }, []);
+
+  const visibleEntries = useMemo(() => {
+    const days = new Set(
+      selectedDay ? [selectedDay] : Array.from({ length: 7 }, (_, i) => toDateStr(addDays(weekStart, i)))
+    );
+    return entries
+      .filter(e => e.timestamp && days.has(toDateStr(e.timestamp)))
+      .sort((a, b) => Date.parse(b.timestamp!) - Date.parse(a.timestamp!));
+  }, [entries, weekStart, selectedDay]);
 
   if (id) return <EntryDetail id={id} />;
 
   const listHeading = selectedDay
     ? formatDayHeading(selectedDay)
-    : formatMonthHeading(viewMonth);
+    : formatWeekHeading(weekStart);
 
   return (
     <main className="entries-view">
@@ -240,7 +283,9 @@ export default function EntriesViewPage() {
           <Calendar
             entries={entries}
             viewMonth={viewMonth}
-            onMonthChange={setViewMonth}
+            onMonthChange={changeMonth}
+            weekStart={weekStart}
+            onWeekSelect={setWeekStart}
             selectedDay={selectedDay}
             onDaySelect={setSelectedDay}
           />
@@ -252,7 +297,7 @@ export default function EntriesViewPage() {
             {!loading && !error && (
               <div className="entries-view__meta">
                 <span className="entries-view__count">
-                  {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
+                  {visibleEntries.length} {visibleEntries.length === 1 ? 'entry' : 'entries'}
                 </span>
                 {selectedDay && (
                   <button
@@ -260,7 +305,7 @@ export default function EntriesViewPage() {
                     className="entries-view__clear-day"
                     onClick={() => setSelectedDay(null)}
                   >
-                    ← {formatMonthHeading(viewMonth)}
+                    ← Whole week
                   </button>
                 )}
               </div>
@@ -286,19 +331,19 @@ export default function EntriesViewPage() {
             </div>
           )}
 
-          {!loading && !error && filteredEntries.length === 0 && (
+          {!loading && !error && visibleEntries.length === 0 && (
             <div className="entries-view__empty">
               <p>
                 {selectedDay
                   ? 'No entries on this day.'
-                  : 'No entries yet.'}
+                  : 'No entries this week.'}
               </p>
             </div>
           )}
 
-          {!loading && !error && filteredEntries.length > 0 && (
+          {!loading && !error && visibleEntries.length > 0 && (
             <div className="entries-view__list">
-              {filteredEntries.map(e => <EntryCard key={e.entry_id} entry={e} />)}
+              {visibleEntries.map(e => <EntryCard key={e.entry_id} entry={e} />)}
             </div>
           )}
         </section>

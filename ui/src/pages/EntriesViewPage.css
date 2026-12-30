@@ -58,7 +58,7 @@
 .calendar__grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  row-gap: 2px;
 }
 
 .calendar__dow {
@@ -75,8 +75,18 @@
   aspect-ratio: 1;
 }
 
+.calendar__day {
+  display: grid;
+}
+
+.calendar__day--in-week {
+  background: var(--color-border);
+}
+
 .calendar__cell {
   aspect-ratio: 1;
+  padding: 0;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -93,7 +103,6 @@
   color: var(--color-accent);
   background: var(--color-accent-light);
   font-weight: 600;
-  cursor: pointer;
   transition: background var(--transition-fast);
 }
 

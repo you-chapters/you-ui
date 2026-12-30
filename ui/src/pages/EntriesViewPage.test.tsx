@@ -1,6 +1,6 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import EntriesViewPage from './EntriesViewPage';
 import * as entriesApi from '../api/entries';
 import type { Entry } from '../types/entry';
@@ -9,7 +9,7 @@ vi.mock('../api/entries');
 
 const mockEntries: Entry[] = [
   { entry_id: '1', user_id: 'test-uuid', entry: 'First entry', timestamp: '2024-01-01T12:00:00Z' },
-  { entry_id: '2', user_id: 'test-uuid', entry: 'Second entry', timestamp: '2024-01-15T10:00:00Z' },
+  { entry_id: '2', user_id: 'test-uuid', entry: 'Second entry', timestamp: '2024-01-05T10:00:00Z' },
 ];
 
 function renderListView() {
@@ -34,7 +34,38 @@ function renderDetailView(id: string) {
 }
 
 describe('EntriesViewPage - list mode', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2024, 0, 3));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('lists only the current week, and another week when one of its days is clicked', async () => {
+    vi.mocked(entriesApi.listEntries).mockResolvedValue([
+      ...mockEntries,
+      { entry_id: '3', user_id: 'test-uuid', entry: 'Later entry', timestamp: '2024-01-15T10:00:00Z' },
+    ]);
+    renderListView();
+    await waitFor(() => screen.getByText('First entry'));
+    expect(screen.queryByText('Later entry')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '17' }));
+    expect(screen.getByText('Later entry')).toBeTruthy();
+    expect(screen.queryByText('First entry')).toBeNull();
+  });
+
+  it('loads both months for a week that crosses a month boundary', async () => {
+    vi.setSystemTime(new Date(2024, 1, 1));
+    vi.mocked(entriesApi.listEntries).mockImplementation(async from => [
+      from === '2024-01-01'
+        ? { entry_id: 'jan', user_id: 'test-uuid', entry: 'January entry', timestamp: '2024-01-30T12:00:00Z' }
+        : { entry_id: 'feb', user_id: 'test-uuid', entry: 'February entry', timestamp: '2024-02-02T12:00:00Z' },
+    ]);
+    renderListView();
+    await waitFor(() => screen.getByText('January entry'));
+    expect(screen.getByText('February entry')).toBeTruthy();
+    expect(entriesApi.listEntries).toHaveBeenCalledTimes(2);
+  });
 
   it('shows skeleton cards while fetching', () => {
     vi.mocked(entriesApi.listEntries).mockReturnValue(new Promise(() => {}));
@@ -79,7 +110,7 @@ describe('EntriesViewPage - list mode', () => {
   it('shows empty state when there are no entries', async () => {
     vi.mocked(entriesApi.listEntries).mockResolvedValue([]);
     renderListView();
-    await waitFor(() => expect(screen.getByText('No entries yet.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('No entries this week.')).toBeTruthy());
   });
 
   it('shows error message and retry button on fetch failure', async () => {
