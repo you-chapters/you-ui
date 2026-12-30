@@ -24,17 +24,10 @@ describe('EntryCard', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe('/entry/e1');
   });
 
-  it('truncates entry longer than 200 characters with ellipsis', () => {
-    const longText = 'a'.repeat(201);
-    renderCard({ ...baseEntry, entry: longText });
-    const preview = screen.getByText(/^a+…$/);
-    expect(preview.textContent).toHaveLength(201);
-  });
-
-  it('does not truncate entry of exactly 200 characters', () => {
-    const text = 'a'.repeat(200);
-    renderCard({ ...baseEntry, entry: text });
-    expect(screen.getByText(text)).toBeTruthy();
+  it('renders long multi-line entries in full', () => {
+    const text = `${'a'.repeat(500)}\n\n${'b'.repeat(500)}`;
+    const container = renderCard({ ...baseEntry, entry: text });
+    expect(container.querySelector('.entry-card__text')?.textContent).toBe(text);
   });
 
   it('renders date element when timestamp is provided', () => {
@@ -55,6 +48,26 @@ describe('EntryCard', () => {
   it('omits location element when absent', () => {
     const container = renderCard(baseEntry);
     expect(container.querySelector('.entry-card__location')).toBeNull();
+  });
+
+  it('renders one tag per non-empty group with its values joined', () => {
+    renderCard({
+      ...baseEntry,
+      tags: { people: ['Anna', 'Mark'], locations: [], topics: ['work'], mood: 'calm', time_markers: [] },
+    });
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      '👤 Anna, Mark',
+      '🏷️ work',
+      '🙂 calm',
+    ]);
+  });
+
+  it.each([
+    ['null', null],
+    ['empty', { people: [], locations: [], topics: [], mood: null, time_markers: [] }],
+  ])('omits the tag list when tags are %s', (_, tags) => {
+    renderCard({ ...baseEntry, tags });
+    expect(screen.queryByRole('list')).toBeNull();
   });
 
   it('passes target prop to the link', () => {

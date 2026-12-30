@@ -34,9 +34,29 @@
   margin-bottom: var(--space-sm);
 }
 
-.entry-card__preview {
+.entry-card__text {
   font-family: var(--font-serif);
   font-size: 0.9375rem;
   line-height: 1.65;
   color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.entry-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+
+.entry-card__tag {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  overflow-wrap: anywhere;
 }

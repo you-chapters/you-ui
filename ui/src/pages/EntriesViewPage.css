@@ -1,5 +1,5 @@
 .entries-view {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: var(--space-2xl) var(--space-xl);
 }
@@ -9,10 +9,6 @@
   grid-template-columns: 256px 1fr;
   gap: var(--space-2xl);
   align-items: start;
-}
-
-.entries-view__sidebar {
-  /* intentionally empty — calendar handles its own styling */
 }
 
 .entries-view__content {

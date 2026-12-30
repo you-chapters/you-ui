@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { Entry } from '../../types/entry';
+import type { Entry, EntryTags } from '../../types/entry';
 import './EntryCard.css';
 
 interface Props {
@@ -21,15 +21,35 @@ function formatDate(raw?: string) {
   }
 }
 
+function tagGroups(tags?: EntryTags | null) {
+  if (!tags) return [];
+  return [
+    { label: 'People', icon: '👤', values: tags.people },
+    { label: 'Places', icon: '📍', values: tags.locations },
+    { label: 'Topics', icon: '🏷️', values: tags.topics },
+    { label: 'Mood', icon: '🙂', values: tags.mood ? [tags.mood] : [] },
+    { label: 'Time', icon: '🕒', values: tags.time_markers },
+  ].filter(group => group.values?.length);
+}
+
 export default function EntryCard({ entry, target }: Props) {
-  const preview = entry.entry.length > 200 ? entry.entry.slice(0, 200) + '…' : entry.entry;
   const date = formatDate(entry.timestamp);
+  const groups = tagGroups(entry.tags);
 
   return (
     <Link to={`/entry/${entry.entry_id}`} className="entry-card" target={target}>
       {date && <p className="entry-card__date">{date}</p>}
       {entry.location && <p className="entry-card__location">{entry.location}</p>}
-      <p className="entry-card__preview">{preview}</p>
+      <p className="entry-card__text">{entry.entry}</p>
+      {groups.length > 0 && (
+        <ul className="entry-card__tags">
+          {groups.map(({ label, icon, values }) => (
+            <li key={label} className="entry-card__tag" title={label}>
+              <span role="img" aria-label={label}>{icon}</span> {values.join(', ')}
+            </li>
+          ))}
+        </ul>
+      )}
     </Link>
   );
 }
